@@ -3,8 +3,8 @@
 | | |
 |---|---|
 | **Owner** | Chief Executive Officer |
-| **Version** | 2.0 |
-| **Effective date** | 2026-03-15 |
+| **Version** | 2.1 |
+| **Effective date** | 2026-12-22 |
 | **Next review** | 2027-03-15 |
 
 ## 1. Purpose
@@ -17,7 +17,7 @@ This policy applies to all permanent employees. Contractors follow the terms of 
 
 ## 3. Policy
 
-3.1. Employees may work remotely up to two days per week, with their manager's approval.
+3.1. Employees may work remotely up to two days per week, with their manager's prior written approval.
 
 3.2. Remote employees must be available during core hours, 10:00 to 15:00 local time.
 
@@ -37,3 +37,4 @@ Remote work is a privilege that may be withdrawn if this policy is not followed.
 |---|---|---|---|---|
 | 1.0 | 2024-02-01 | A. Example | Initial version | n/a |
 | 2.0 | 2026-03-15 | B. Sample | Moved from one to two remote days per week; added core hours | n/a |
+| 2.1 | 2026-12-22 | K. Robinson | Clarified that manager approval (3.1) must be written | #1 |
