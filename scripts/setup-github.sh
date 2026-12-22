@@ -12,6 +12,14 @@ gh label create change-request --repo "$REPO" --color 0E8A16 --description "Prop
 gh label create minor           --repo "$REPO" --color C5DEF5 --description "Wording or clarification"  --force
 gh label create moderate        --repo "$REPO" --color FBCA04 --description "Rule change for some staff" --force
 gh label create major           --repo "$REPO" --color D93F0B --description "Rule change for everyone"   --force
+gh label create approved             --repo "$REPO" --color 0E8A16 --description "Change request approved, not yet made" --force
+gh label create deployed             --repo "$REPO" --color 1D76DB --description "Change made and written up"          --force
+gh label create deployed-with-issues --repo "$REPO" --color FBCA04 --description "Change made, but with issues"        --force
+gh label create reverted             --repo "$REPO" --color B60205 --description "Change made, then rolled back"      --force
+gh label create standard             --repo "$REPO" --color C5DEF5 --description "Routine, low risk change"           --force
+gh label create normal               --repo "$REPO" --color BFD4F2 --description "Change that needs review first"     --force
+gh label create emergency            --repo "$REPO" --color D93F0B --description "Made first, recorded within a day"  --force
+gh label create documentation        --repo "$REPO" --color EDEDED --description "Changes the repo's own files only"  --force
 gh label create exercise        --repo "$REPO" --color 5319E7 --description "Training exercise"           --force
 
 # Branch protection on main: PR required, 1 approval, code-owner review, no direct pushes.

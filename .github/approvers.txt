@@ -1,0 +1,8 @@
+# Logins allowed to approve a change request by setting the label `approved`, one per line. Blank lines and # comments are ignored.
+# Only people, never a bot. If the only approver is also the author of the pull request, they may approve their own request (recorded in the file).
+# If an approver other than the author exists (a second person, or a bot as author), the approver must not be the author, and an approving GitHub
+# review from an approver other than the author is also required.
+#
+# Sandbox: both demo accounts are listed, so the stricter two-person rule applies. Whoever authors a request cannot approve it.
+robinsonkw
+krobinson-cwg

@@ -1,0 +1,70 @@
+name: Approval gate
+
+# A change record needs an approval before it can be merged. The approval is the label "approved", and this check verifies who set it: the person
+# who last applied the label must be listed in .github/approvers.txt. GitHub does not let an author approve their own pull request, so while
+# there is one approver who is also the author, the label is the approval. As soon as an approver other than the author exists (a second person, or
+# a bot as author with a person as approver) the rules tighten: the label must be set by someone other than the author, and an approving GitHub review
+# from an approver other than the author is required. A bot must never be listed in approvers.txt.
+# Reads approvers.txt from the base branch, so a pull request cannot add its own approver. Pull requests with no record (label "documentation") pass.
+# Make it binding with the required status checks in the repository rules.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
+  # a review is part of the approval, so it re-runs the check (otherwise the result is stale until someone re-runs it by hand)
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  gate:
+    name: approval gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: The record was approved by a listed approver
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
+          if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
+
+          approvers="$(git show "$BASE_SHA:.github/approvers.txt" | sed 's/#.*//; s/[[:space:]]//g' | grep -v '^$' | tr 'A-Z' 'a-z' || true)"
+          count="$(echo "$approvers" | grep -c . || true)"
+          if [ "$count" -eq 0 ]; then echo "::error::.github/approvers.txt lists no approver."; exit 1; fi
+          is_approver() { echo "$approvers" | grep -qxF "$(echo "$1" | tr 'A-Z' 'a-z')"; }
+          author="$(echo "$AUTHOR" | tr 'A-Z' 'a-z')"
+
+          case ",$LABELS," in
+            *,approved,*|*,deployed,*|*,deployed-with-issues,*) ;;
+            *) echo "::error::Not approved: an approver must add the label \"approved\"."; exit 1 ;;
+          esac
+
+          setter="$(gh api --paginate "repos/$REPO/issues/$PR/events" --jq '[.[] | select(.event=="labeled" and .label.name=="approved")] | last | .actor.login // empty' | tail -n1)"
+          if [ -z "$setter" ]; then echo "::error::The label \"approved\" was never applied; deployed needs an approval first."; exit 1; fi
+          if ! is_approver "$setter"; then echo "::error::\"approved\" was set by $setter, who is not listed in .github/approvers.txt."; exit 1; fi
+
+          others="$(echo "$approvers" | grep -vxF "$author" || true)"
+          if [ -n "$others" ]; then
+            if [ "$(echo "$setter" | tr 'A-Z' 'a-z')" = "$author" ]; then echo "::error::An approver other than the author ($AUTHOR) exists, so the author cannot set \"approved\" on their own request."; exit 1; fi
+            reviewers="$(gh api --paginate "repos/$REPO/pulls/$PR/reviews" --jq '.[] | select(.state=="APPROVED") | .user.login' | sort -u)"
+            ok=0
+            for r in $reviewers; do
+              if is_approver "$r" && [ "$(echo "$r" | tr 'A-Z' 'a-z')" != "$author" ]; then ok=1; fi
+            done
+            if [ "$ok" -ne 1 ]; then echo "::error::An approving review from a listed approver other than the author is required."; exit 1; fi
+          fi
+          echo "Approved by $setter."

@@ -34,7 +34,7 @@ policies/            The sample policy documents (the "source of truth")
 docs/
   participant-guide.md   Start here if you are practicing
   facilitator-guide.md   For whoever runs the session
-  exercises/             Five hands-on exercises, easiest first
+  exercises/             Six hands-on exercises, easiest first
   glossary.md            Plain-language Git/GitHub terms
 .github/
   ISSUE_TEMPLATE/        Change request form
@@ -42,8 +42,16 @@ docs/
   CODEOWNERS             Who must approve changes to which policy
 scripts/
   setup-github.sh        One-time repo setup (labels, branch protection)
+changes/                 Change records (a second process; see Exercise 6)
 POLICY_REGISTER.md       Index of all policies, owners, versions, review dates
 ```
+
+## Two processes
+
+| Process | For | Merge means |
+|---|---|---|
+| **Policy change** | Edits to documents in `policies/` | The new policy is active |
+| **Change record** | Changes made elsewhere (DNS, firewall, cloud settings), recorded as a file in `changes/` | The change was made, verified and recorded |
 
 ## Getting started
 
