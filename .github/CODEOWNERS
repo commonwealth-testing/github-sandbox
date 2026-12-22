@@ -1,0 +1,14 @@
+# Each policy needs approval from one of its owners.
+# Owners are GitHub teams in the commonwealth-testing organization:
+#   security  - IT and Security staff
+#   ceo       - Chief Executive Officer (owns HR and Compliance matters)
+#   admin     - Chief Administrative Officer (second in command)
+# Any one listed owner can satisfy the review. The first team listed is the primary owner.
+
+/policies/acceptable-use.md   @commonwealth-testing/security @commonwealth-testing/admin
+/policies/remote-work.md      @commonwealth-testing/ceo @commonwealth-testing/admin
+/policies/data-retention.md   @commonwealth-testing/ceo @commonwealth-testing/admin
+
+# Process documents
+/POLICY_REGISTER.md           @commonwealth-testing/ceo @commonwealth-testing/admin
+/.github/                     @commonwealth-testing/ceo @commonwealth-testing/admin
