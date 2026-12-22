@@ -1,0 +1,53 @@
+name: Merge gate
+
+# A change record is merged only after the change has been made and written up. This fails a pull request that changes a record until it carries the
+# label "deployed" and the Result and Post-deployment sections are filled in. It is red on purpose while a change is being reviewed or waiting to be made.
+# Pull requests that only change the repository's own files (label "documentation") or contain no record pass.
+# To make it binding, add "merge gate" as a required status check in the repository rules (itself a change, and gets a record).
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: merge gate
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: A record is merged only when deployed and written up
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
+          if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
+          fail=0
+          case ",$LABELS," in
+            *,deployed,*) ;;
+            *,deployed-with-issues,*) echo "::error::Labeled deployed-with-issues: resolve the issues, then label it deployed."; fail=1 ;;
+            *) echo "::error::Not labeled deployed: the change has not been made and recorded yet."; fail=1 ;;
+          esac
+          while IFS= read -r f; do
+            for h in "## Post-deployment"; do
+              grep -qxF "$h" "$f" || { echo "::error file=$f::missing the section \"$h\""; fail=1; }
+            done
+            # a field still holding the template's placeholder is unfilled: the template's placeholders are wholly in parentheses,
+            # so a value that merely starts with "(", such as "(1) the first check passed", is real text
+            for k in "Approved by" "Executed by" "Executed on" "Result" "Evidence" "Verification results" "Issues found" "Signed off by"; do
+              line="$(grep -m1 -F "**$k:**" "$f" || true)"
+              value="${line#*\*\*$k:\*\*}"
+              value="$(echo "$value" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+              if [ -z "$line" ] || [ -z "$value" ] || [[ "$value" == \(*\) ]]; then
+                echo "::error file=$f::\"$k\" is empty or still the template placeholder"; fail=1
+              fi
+            done
+          done <<< "$files"
+          exit "$fail"

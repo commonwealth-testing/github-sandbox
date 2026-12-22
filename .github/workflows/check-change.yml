@@ -1,0 +1,37 @@
+name: Check change record
+
+# A change record is a Markdown file under changes/<year>/. This fails a pull request that adds or edits one without the sections the process needs,
+# so a record cannot be merged half-filled. It checks that the headings exist, not that the content is right: that is the reviewer's job.
+on:
+  pull_request:
+    paths:
+      - "changes/**"
+
+permissions:
+  contents: read
+
+jobs:
+  sections:
+    name: required sections
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Every changed record has the required sections
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          required=("## What and why" "## Exact change" "## Risk and impact" "## Verification" "## Rollback" "## Approval and execution")
+          fail=0
+          files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
+          if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
+          while IFS= read -r f; do
+            for h in "${required[@]}"; do
+              if ! grep -qxF "$h" "$f"; then echo "::error file=$f::missing the section \"$h\""; fail=1; fi
+            done
+          done <<< "$files"
+          exit "$fail"
