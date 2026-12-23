@@ -1,0 +1,42 @@
+name: Change record trail
+
+# Keeps one sticky comment on every change record pull request with its history (opened, approved, deployed, reviews), all in UTC,
+# and accepts the completion report: a comment that starts with /executed (rules R2, R4, R5, R7 in docs/change-record-rules.md).
+# An accepted report applies the label "deployed" (or "deployed-with-issues") and re-runs the merge gate, because labels set by
+# this workflow do not start other workflows. Edited comments are ignored: a report is read when it is first posted.
+# Reports are accepted only from organization members and collaborators, because this repository is public.
+on:
+  pull_request:
+    types: [opened, reopened, labeled, unlabeled, synchronize, closed, ready_for_review]
+  pull_request_review:
+    types: [submitted, dismissed]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: cr-trail-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  trail:
+    name: change record trail
+    if: >-
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request
+       && startsWith(github.event.comment.body, '/executed'))
+      || (github.event_name != 'issue_comment' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Update the trail and process a completion report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/cr_trail.py

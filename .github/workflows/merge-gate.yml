@@ -1,8 +1,10 @@
 name: Merge gate
 
-# A change record is merged only after the change has been made. For now this fails a pull request that changes a record until it carries the
-# label "deployed". It is red on purpose while a change is being reviewed or waiting to be made.
-# (The completion report is added to this check in phase 2; see docs/change-record-rules.md.)
+# A change record is merged only after the change has been made and reported. This fails a pull request that changes a record until it
+# carries the label "deployed" AND has an accepted completion report (a comment starting with /executed, which the "change record trail"
+# workflow checks and copies into the sticky comment; rule R7 in docs/change-record-rules.md).
+# It is red on purpose while a change is being reviewed or waiting to be made. It reads the labels live, because the label set by an
+# accepted report does not start this workflow: the trail workflow re-runs it instead.
 # Pull requests that only change the repository's own files (label "documentation") or contain no record pass.
 on:
   pull_request:
@@ -10,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  issues: read
+  pull-requests: read
 
 jobs:
   gate:
@@ -21,16 +25,30 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: A record is merged only when deployed
+      - name: A record is merged only when deployed and reported
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
           files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
           if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
-          case ",$LABELS," in
-            *,deployed,*) echo "Deployed." ;;
-            *,deployed-with-issues,*) echo "::error::Labeled deployed-with-issues: resolve the issues, then label it deployed."; exit 1 ;;
-            *) echo "::error::Not labeled deployed: the change has not been made and recorded yet."; exit 1 ;;
+          labels="$(gh api --paginate "repos/$REPO/issues/$PR/labels" --jq '.[].name' | tr '\n' ',')"
+          fail=0
+          case ",$labels" in
+            *,deployed,*) echo "Labeled deployed." ;;
+            *,deployed-with-issues,*) echo "::error::Labeled deployed-with-issues: resolve the issues, then label it deployed."; fail=1 ;;
+            *) echo "::error::Not labeled deployed: the change has not been made and reported yet."; fail=1 ;;
           esac
+          valid="$(gh api --paginate "repos/$REPO/issues/$PR/comments" \
+            --jq '[.[] | select(.user.login == "github-actions[bot]" and (.body | contains("<!-- cr-trail -->")) and (.body | contains("<!-- report: valid -->")))] | length' \
+            | awk '{s+=$1} END{print s+0}')"
+          if [ "${valid:-0}" -lt 1 ]; then
+            echo "::error::No accepted completion report: after making the change, post a comment that starts with /executed (see changes/_template.md)."
+            fail=1
+          else
+            echo "Completion report accepted."
+          fi
+          exit "$fail"

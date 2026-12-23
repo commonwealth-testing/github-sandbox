@@ -1,0 +1,26 @@
+name: Monday change report
+
+# Every Monday at 12:00 UTC, opens an issue listing what needs attention (rule R6 in docs/change-record-rules.md) and mentions the security team.
+# Run it by hand from the Actions tab to see a report at any time.
+on:
+  schedule:
+    - cron: "0 12 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  report:
+    name: monday report
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Create the report issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/monday_report.py

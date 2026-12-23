@@ -18,6 +18,10 @@ def load(name):
 
 check_record = load("check_record")
 audit_notice = load("audit_notice")
+sys.path.insert(0, str(ROOT / ".github" / "scripts"))
+import cr_lib  # noqa: E402
+import monday_report  # noqa: E402
+from datetime import datetime, timedelta, timezone  # noqa: E402
 
 VALID = """# Block Telnet
 
@@ -160,6 +164,129 @@ class AuditNotice(unittest.TestCase):
         events = [ev("labeled", "approved", "2026-12-23T10:00:00Z"), ev("unlabeled", "approved", "2026-12-23T10:30:00Z"),
                   ev("labeled", "deployed", "2026-12-23T11:00:00Z"), ev("labeled", "approved", "2026-12-23T13:00:00Z")]
         self.assertIsNone(audit_notice.decide(events, {"deployed", "approved"}))
+
+
+GOOD_REPORT = """/executed
+Executed on (UTC): 2026-12-23 19:10
+Result: as planned
+Evidence: link
+Verification results: checks passed
+Issues found: none
+Deviation from plan: none
+Follow-ups: none
+"""
+WINDOW = (datetime(2026, 12, 23, 18, 0, tzinfo=timezone.utc), datetime(2026, 12, 23, 20, 0, tzinfo=timezone.utc))
+NOW = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
+
+
+class CompletionReport(unittest.TestCase):
+    def test_not_a_report(self):
+        self.assertIsNone(cr_lib.parse_report("looks good\n/executed"))
+        self.assertIsNone(cr_lib.parse_report("/executedx\nResult: a"))
+
+    def test_good_report_accepted(self):
+        r = cr_lib.parse_report(GOOD_REPORT)
+        self.assertEqual(cr_lib.validate_report(r, WINDOW, NOW), [])
+        self.assertEqual(cr_lib.report_status(r), "deployed")
+
+    def test_crlf_and_utc_suffix(self):
+        r = cr_lib.parse_report(GOOD_REPORT.replace("19:10", "19:10 UTC").replace("\n", "\r\n"))
+        self.assertEqual(cr_lib.validate_report(r, WINDOW, NOW), [])
+
+    def test_missing_field(self):
+        r = cr_lib.parse_report(GOOD_REPORT.replace("Evidence: link\n", ""))
+        self.assertTrue(any("Evidence" in e for e in cr_lib.validate_report(r, WINDOW, NOW)))
+
+    def test_bad_time_and_future(self):
+        r = cr_lib.parse_report(GOOD_REPORT.replace("2026-12-23 19:10", "yesterday"))
+        self.assertTrue(any("must look like" in e for e in cr_lib.validate_report(r, WINDOW, NOW)))
+        r = cr_lib.parse_report(GOOD_REPORT.replace("2026-12-23 19:10", "2027-01-05 10:00"))
+        self.assertTrue(any("future" in e for e in cr_lib.validate_report(r, None, NOW)))
+
+    def test_outside_window_needs_deviation(self):
+        late = GOOD_REPORT.replace("2026-12-23 19:10", "2026-12-23 21:30")
+        self.assertTrue(any("Deviation" in e for e in cr_lib.validate_report(cr_lib.parse_report(late), WINDOW, NOW)))
+        explained = late.replace("Deviation from plan: none", "Deviation from plan: waited for the vendor")
+        self.assertEqual(cr_lib.validate_report(cr_lib.parse_report(explained), WINDOW, NOW), [])
+
+    def test_inside_window_none_ok_and_no_window_skips(self):
+        late = GOOD_REPORT.replace("2026-12-23 19:10", "2026-12-23 21:30")
+        self.assertEqual(cr_lib.validate_report(cr_lib.parse_report(late), None, NOW), [])
+
+    def test_issues_found_sets_status(self):
+        r = cr_lib.parse_report(GOOD_REPORT.replace("Issues found: none", "Issues found: one client broke"))
+        self.assertEqual(cr_lib.report_status(r), "deployed-with-issues")
+
+    def test_window_from_record(self):
+        self.assertEqual(cr_lib.window_from_record(VALID), (
+            datetime(2026, 12, 23, 18, 0, tzinfo=timezone.utc), datetime(2026, 12, 23, 20, 0, tzinfo=timezone.utc)))
+        self.assertIsNone(cr_lib.window_from_record("nothing here"))
+
+
+class Trail(unittest.TestCase):
+    PR = {"created_at": "2026-12-23T10:00:00Z", "user": {"login": "alice"}, "merged_at": None}
+    EVENTS = [ev("labeled", "normal", "2026-12-23T10:00:05Z", "alice"), ev("labeled", "approved", "2026-12-23T11:00:00Z", "bob"),
+              ev("labeled", "something-else", "2026-12-23T11:30:00Z", "bob")]
+    REVIEWS = [{"state": "APPROVED", "submitted_at": "2026-12-23T11:01:00Z", "user": {"login": "bob"}},
+               {"state": "COMMENTED", "submitted_at": "2026-12-23T11:02:00Z", "user": {"login": "bob"}}]
+
+    def test_timeline_sorted_filtered(self):
+        rows = cr_lib.timeline(self.PR, self.EVENTS, self.REVIEWS)
+        self.assertEqual([r[1] for r in rows], ["Opened", "Added label `normal`", "Added label `approved`", "Approving review"])
+
+    def test_trail_without_report(self):
+        body = cr_lib.build_trail(self.PR, WINDOW, {"approved", "normal"}, self.EVENTS, self.REVIEWS, {})
+        self.assertIn(cr_lib.MARKER, body)
+        self.assertNotIn(cr_lib.VALID_MARKER, body)
+        self.assertIn("**Status:** Approved (the plan)", body)
+        self.assertIn("2026-12-23 18:00 to 2026-12-23 20:00 UTC", body)
+
+    def test_trail_with_report_and_state_roundtrip(self):
+        report = cr_lib.parse_report(GOOD_REPORT)
+        report.update(posted_by="carol", posted_at="2026-12-23T19:20:00Z", url="https://example.test/c")
+        body = cr_lib.build_trail(self.PR, WINDOW, {"deployed"}, self.EVENTS, self.REVIEWS, {"report": report})
+        self.assertIn(cr_lib.VALID_MARKER, body)
+        self.assertEqual(cr_lib.decode_state(body)["report"]["posted_by"], "carol")
+        self.assertEqual(cr_lib.decode_state("no state here"), {})
+
+    def test_audit_notice_banner(self):
+        body = cr_lib.build_trail(self.PR, None, {"audit-notice", "deployed"}, [], [], {})
+        self.assertIn("Audit notice", body)
+
+
+def mkpr(n, state="open", labels=(), end=None, start=None, created=None, merged=None, reviewed=False):
+    return {"number": n, "title": f"CR {n}", "url": f"https://x/{n}", "labels": set(labels), "state": state, "author": "alice",
+            "created_at": created or NOW - timedelta(days=20), "merged_at": merged, "start": start, "end": end,
+            "audit_reviewed": reviewed}
+
+
+class MondayReport(unittest.TestCase):
+    def test_sections(self):
+        prs = [
+            mkpr(1, labels={"approved"}, end=NOW - timedelta(days=3)),                       # overdue
+            mkpr(2, labels={"deployed"}, end=NOW - timedelta(days=3)),                       # made, not closed (not overdue)
+            mkpr(3, labels={"audit-notice", "deployed"}, state="merged", merged=NOW - timedelta(days=2)),
+            mkpr(4, labels={"audit-notice"}, reviewed=True),                                 # reviewed: not listed
+            mkpr(5, labels={"emergency"}, state="merged", created=NOW - timedelta(days=2), merged=NOW - timedelta(days=1)),
+            mkpr(6, labels={"emergency"}, state="merged", created=NOW - timedelta(days=30), merged=NOW - timedelta(days=20)),  # too old
+            mkpr(8, state="closed", labels={"audit-notice", "emergency"}, created=NOW - timedelta(days=1)),  # cancelled: ignored
+            mkpr(7, start=NOW + timedelta(days=2), end=NOW + timedelta(days=2, hours=2)),    # upcoming, not approved
+        ]
+        title, body = monday_report.build_report(prs, NOW)
+        self.assertEqual(title, "Monday change report 2026-12-24")
+        sections = {s.split(" (")[0]: s for s in body.split("## ")[1:]}
+        self.assertIn("#1 ", sections["Overdue"]); self.assertNotIn("#2 ", sections["Overdue"])
+        self.assertIn("#2 ", sections["Made but not closed"])
+        self.assertIn("#3 ", sections["Audit notices not yet reviewed"]); self.assertNotIn("#4 ", sections["Audit notices not yet reviewed"])
+        self.assertIn("#5 ", sections["Emergency changes in the last 7 days"]); self.assertNotIn("#6 ", sections["Emergency changes in the last 7 days"])
+        self.assertIn("not yet approved", sections["Planned in the next 7 days"])
+        self.assertNotIn("#8 ", body)
+        self.assertTrue(body.startswith("@commonwealth-testing/security"))
+
+    def test_empty_report(self):
+        _, body = monday_report.build_report([], NOW)
+        self.assertIn("Nothing is past its planned window.", body)
+        self.assertEqual(body.count("(0)"), 5)
 
 
 if __name__ == "__main__":
