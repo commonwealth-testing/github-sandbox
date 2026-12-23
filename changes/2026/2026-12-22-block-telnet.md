@@ -35,17 +35,17 @@ Re-add the allow rule for TCP 23 in the firewall console. Takes about 2 minutes.
 
 ## Approval and execution
 
-- **Approved by:** (name, date; a person other than the requester once there is one)
-- **Executed by:** (name)
-- **Executed on:** (date and time, with the time zone)
-- **Result:** (what happened; "as planned" or what differed)
-- **Evidence:** (a link to where it can be seen, never a secret)
+- **Approved by:** krobinson-cwg (K. Robinson), 2026-12-23
+- **Executed by:** robinsonkw (K. Robinson)
+- **Executed on:** 2026-12-23 09:30 (America/New_York), simulated for the sandbox
+- **Result:** as planned (simulated: no real firewall exists)
+- **Evidence:** none, fictional change
 
 ## Post-deployment
 
 Filled in after the change is made, before the pull request is merged.
 
-- **Verification results:** (each check from *Verification* and what was seen)
-- **Issues found:** (none, or what went wrong or differed, and what was done about it)
-- **Follow-ups:** (none, or the new change records or tickets, with links)
-- **Signed off by:** (name, date)
+- **Verification results:** checks 1 and 2 passed as expected (simulated)
+- **Issues found:** none
+- **Follow-ups:** none
+- **Signed off by:** krobinson-cwg (K. Robinson), 2026-12-23
