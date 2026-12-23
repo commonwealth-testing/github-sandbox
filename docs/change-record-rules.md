@@ -1,6 +1,12 @@
 # Change record rules (specification)
 
-Status: **draft for review.** Nothing in this document is enforced yet. It records the decisions made so far, how each will be enforced, and the open questions. Build order is at the end.
+Status: **draft for review (revised after discussion).** Nothing in this document is enforced yet. It records the decisions made so far, how each will be enforced, and the open questions. Build order is at the end.
+
+## 0. Principles
+
+- **The file is the approved plan.** It is written before approval and does not change afterwards. Approval (the `approved` label plus a review) approves the plan.
+- **The PR timeline is the history.** Everything after approval (approval stamps, the completion report, notes, updates) is a PR comment. Comments and labels never affect an approval; only a new commit does, which is correct, because that means the plan changed.
+- **The export bundle is the durable record.** When the PR merges, an Action bundles the file, the review and label events, the sticky comment and the completion report into one JSON file.
 
 ## 1. Definitions
 
@@ -36,16 +42,34 @@ Status: **draft for review.** Nothing in this document is enforced yet. It recor
 - **Planned window:** a start and an end, both UTC. "As soon as approved" is no longer accepted, except for `emergency`, where the field holds the real time.
 - The CT office is UTC-6 (UTC-5 in daylight time) and ET is UTC-5 (UTC-4). The template will include that reminder.
 
-### Fields
+### Where each fact lives
 
-| Field | Who writes it | Notes |
+| Fact | Where | Written by |
 |---|---|---|
-| Planned start (UTC), Planned end (UTC) | Requester | Checked for format. End after start |
-| Emergency justification | Requester | Required when the label is `emergency`. Checked before approval counts |
-| Approved by / Approved on (UTC) | **Action**, from the `approved` label event | Nobody types it |
-| Marked deployed by / on (UTC) | **Action**, from the `deployed` label event | Nobody types it |
-| Executed by, Executed on (UTC), Result, Evidence | Person who made the change | The Action cannot know when the work really happened |
-| Deviation from plan | Person who made the change | Required when Executed on is outside the planned window (see 4) |
+| Planned start and end (UTC) | **File** | Requester |
+| Emergency justification | **File** (required when `emergency`) | Requester |
+| What, why, exact change, risk, verification, rollback | **File** | Requester |
+| Opened, approved (label), approving review, marked deployed (by and when, UTC) | **Sticky comment** | Action, from label and review events |
+| Executed by, Executed on (UTC), Result, Evidence, Verification results, Issues found, Deviation from plan, Follow-ups | **Completion report** (a comment) | Person who made the change |
+
+The file has no Approved by, Executed on or Post-deployment sections. The template points to the PR for them.
+
+### Completion report
+
+After making the change, the executor posts one comment that starts with `/executed`. The Action reads it, checks it, and copies it into the sticky comment:
+
+```
+/executed
+Executed on (UTC): 2026-12-23 15:10
+Result: as planned
+Evidence: link to the audit log entry
+Verification results: checks 1 and 2 passed
+Issues found: none
+Deviation from plan: none
+Follow-ups: none
+```
+
+An invalid report (bad time format, missing field) gets a reply from the Action saying what to fix. Posting a corrected `/executed` replaces the earlier one in the sticky comment; the earlier comments stay in the timeline.
 
 ## 3. Rules and what happens when they are broken
 
@@ -54,8 +78,9 @@ Status: **draft for review.** Nothing in this document is enforced yet. It recor
 | R1 | Planned start and end are present, in UTC format, end after start | `required sections` check | **Check fails** |
 | R2 | A non-emergency change is approved before it is marked `deployed` | Action on label events | **Audit notice** (phase 1). Becomes a blocking failure later (phase 3) |
 | R3 | An `emergency` change has a justification | Approval gate | **Check fails** |
-| R4 | Approved by/on and Marked deployed by/on are written by the Action | Action | n/a |
-| R5 | If Executed on is outside the planned window, Deviation from plan is filled in | Merge gate | **Check fails** until documented |
+| R4 | Approval and deployed stamps are written to the sticky comment by the Action | Action | n/a |
+| R5 | If Executed on is outside the planned window, Deviation from plan says why ("none" only when inside the window) | Action on the report, and merge gate | **Report rejected / check fails** until documented |
+| R7 | A valid completion report exists before merging | Merge gate | **Check fails** |
 | R6 | Every change planned last week and not yet deployed and closed is reported | Monday report | **Report** (not a failure) |
 
 ### Audit notice (R2)
@@ -71,7 +96,7 @@ Security reviews it and documents the outcome in the PR (a comment starting `Aud
 
 Delaying a change that cannot be made in its window is fine. What matters is that the record says so.
 
-- If **Executed on** falls outside the planned window, the merge gate requires **Deviation from plan** to say why. The field may say "none" only when the time is inside the window.
+- If **Executed on** in the completion report falls outside the planned window, the report must say why in **Deviation from plan**. The field may say "none" only when the time is inside the window.
 - A change that will not make its window should be re-planned before the window ends: edit the planned times and add a short comment. The history keeps the change.
 
 ## 5. Monday report
@@ -89,17 +114,26 @@ The issue is the email. The same data appears on the dashboard.
 - **Overdue** and **Audit notices** tabs, and a "planned in the next 48 hours" list.
 - Times shown in UTC, with a local-time toggle (CT, ET).
 
-## 7. Open questions
+## 7. Decisions and open questions
 
-1. **Stamping the file vs. stale approvals.** An Action that writes "Approved by" into the file is a new commit on the PR branch. That commit dismisses the approving review (the repository dismisses stale reviews), and commits pushed with the default token do not re-run the checks. Options: (a) require the approver to add the `approved` label first, let the Action stamp, then submit the review (works, but the order must be taught); (b) use a GitHub App token so the checks re-run; (c) stamp the same facts into a PR comment and the dashboard JSON, and leave the file for the human-only fields. **Recommended: (a) plus (b).**
-2. **Who gets audit notices:** the `security` team only, or also `admin`?
-3. **Window length:** is there a maximum (for example 24 hours), or any length?
-4. **Emergency justification:** a free-text section, or a required set of fields (what was happening, why it could not wait, who agreed)?
-5. **Phase 3 blocking:** when R2 becomes blocking, who may override, and how is that recorded?
+**Decided**
+- Approval stamps go in a sticky PR comment, not the file (no commits, so no stale approvals and no token problem).
+- The file is the plan only. Execution facts go in a completion report comment.
+- The export bundle is a workflow artifact in the sandbox. In production it goes to R2 through the Worker.
+
+**Open**
+1. **Who may post a completion report?** Only the PR author, or any listed executor, or any collaborator with write access? Comments are inputs to the merge gate, so this matters.
+2. **Edited or deleted comments.** The Action should record what it read at the time and ignore later edits. Is that acceptable? (Org owners can edit or delete anyone's comment, so the export bundle is the better evidence.)
+3. **Should `/executed` also apply the `deployed` label,** so that it is one step? The label would then be set by the bot, and the sticky comment would name the commenter.
+4. **Who gets audit notices:** the `security` team only, or also `admin`?
+5. **Window length:** a maximum (for example 24 hours), or any length?
+6. **Emergency justification:** free text, or required fields (what was happening, why it could not wait, who agreed)?
+7. **Phase 3 blocking:** when R2 becomes blocking, who may override, and how is that recorded?
+8. **Artifact retention:** sandbox artifacts expire (up to 90 days). Acceptable for the sandbox?
 
 ## 8. Build order
 
-1. **Phase 1:** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2).
-2. **Phase 2:** Action stamps for Approved and Marked deployed (R4), Deviation check (R5), Monday report (R6).
-3. **Phase 3:** the change-request dashboard with Definitions, Overdue and Audit notices.
+1. **Phase 1:** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2), template without the approval and post-deployment sections.
+2. **Phase 2:** sticky comment (R4), completion report parser (R5, R7), Monday report (R6).
+3. **Phase 3:** export bundle on merge, then the change-request dashboard with Definitions, Overdue and Audit notices.
 4. **Phase 4:** make R2 blocking, and make the gates required checks on `main`.
