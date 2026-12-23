@@ -47,7 +47,7 @@ Status: **draft for review (revised after discussion).** Nothing in this documen
 | Fact | Where | Written by |
 |---|---|---|
 | Planned start and end (UTC) | **File** | Requester |
-| Emergency justification | **File** (required when `emergency`) | Requester |
+| Emergency justification (what was happening, why it could not wait, Jira issue) | **File** (required when `emergency`) | Requester |
 | What, why, exact change, risk, verification, rollback | **File** | Requester |
 | Opened, approved (label), approving review, marked deployed (by and when, UTC) | **Sticky comment** | Action, from label and review events |
 | Executed by, Executed on (UTC), Result, Evidence, Verification results, Issues found, Deviation from plan, Follow-ups | **Completion report** (a comment) | Person who made the change |
@@ -75,9 +75,9 @@ An invalid report (bad time format, missing field) gets a reply from the Action 
 
 | # | Rule | Enforced by | When broken |
 |---|---|---|---|
-| R1 | Planned start and end are present, in UTC format, end after start | `required sections` check | **Check fails** |
+| R1 | Planned start and end are present, in UTC format, end after start, and no more than 72 hours apart (not for `emergency`) | `required sections` check | **Check fails** |
 | R2 | A non-emergency change is approved before it is marked `deployed` | Action on label events | **Audit notice** (phase 1). Becomes a blocking failure later (phase 3) |
-| R3 | An `emergency` change has a justification | Approval gate | **Check fails** |
+| R3 | An `emergency` change has the justification fields: what was happening, why it could not wait, Jira issue (or "none") | Approval gate | **Check fails** |
 | R4 | Approval and deployed stamps are written to the sticky comment by the Action | Action | n/a |
 | R5 | If Executed on is outside the planned window, Deviation from plan says why ("none" only when inside the window) | Action on the report, and merge gate | **Report rejected / check fails** until documented |
 | R7 | A valid completion report exists before merging | Merge gate | **Check fails** |
@@ -124,12 +124,14 @@ The issue is the email. The same data appears on the dashboard.
 - **Edited comments are ignored.** The Action records a report as it read it when it was first posted. A correction is a new `/executed` comment.
 - **`/executed` also applies the `deployed` label.** The bot sets the label, and the sticky comment names the person who posted the report. The audit-notice rule (R2) therefore compares the time of the `/executed` comment with the time of the `approved` label.
 
+- **Audit notices go to the `security` team.**
+- **Maximum planned window: 72 hours** (a weekend-long window). `emergency` changes are exempt, because their times are the real times.
+- **Emergency justification uses required fields:** *What was happening*, *Why it could not wait*, and *Jira issue* (a link, or "none"). The first two must be non-empty.
+- **Security can override** the audit-notice block once it becomes blocking (phase 4).
+- **Sandbox artifact retention** (up to 90 days) is acceptable.
+
 **Open**
-1. **Who gets audit notices:** the `security` team only, or also `admin`?
-2. **Window length:** a maximum (for example 24 hours), or any length?
-3. **Emergency justification:** free text, or required fields (what was happening, why it could not wait, who agreed)?
-4. **Phase 3 blocking:** when R2 becomes blocking, who may override, and how is that recorded?
-5. **Artifact retention:** sandbox artifacts expire (up to 90 days). Acceptable for the sandbox?
+1. **Override details (phase 4).** How is an override recorded, and may the person who made the change override their own notice? See the suggestions below.
 
 ## 8. Build order
 
