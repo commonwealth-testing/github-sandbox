@@ -76,6 +76,25 @@ def parse_report(body):
     return report
 
 
+def report_template(executed_on="YYYY-MM-DD HH:MM"):
+    """The blank completion report, as the text to post. executed_on is a suggestion for the first line."""
+    hints = {
+        "Executed on (UTC)": executed_on,
+        "Result": "as planned, or what differed",
+        "Evidence": "a link to where it can be seen, never a secret",
+        "Verification results": "each check and what was seen",
+        "Issues found": "none, or what went wrong",
+        "Deviation from plan": "none, or why the time or the steps differed",
+        "Follow-ups": "none, or links",
+    }
+    return "/executed\n" + "\n".join(f"{name}: {hints[name]}" for name in REPORT_FIELDS)
+
+
+def is_blank_report(report):
+    """True for a bare /executed with no fields filled in."""
+    return not any(report.get(name) for name in REPORT_FIELDS)
+
+
 def validate_report(report, window, now):
     """List of problems with a report (empty means accepted). window is (start, end) or None."""
     errors = []
@@ -166,8 +185,9 @@ def build_trail(pr, window, labels, events, reviews, state):
         for name in REPORT_FIELDS:
             out.append(f"| {name} | {report.get(name, '').replace('|', '/')} |")
     else:
-        out += ["", "_None yet. After making the change, post a comment that starts with `/executed` "
-                    "(see `changes/_template.md` for the lines to include)._"]
+        out += ["", "_None yet. After making the change, post a comment that starts with `/executed` and has these lines._", "",
+                "<details><summary>Report template (copy, fill in, post as a comment)</summary>", "",
+                "```", report_template(), "```", "", "</details>"]
     out += ["", encode_state(state)]
     if report:
         out.append(VALID_MARKER)

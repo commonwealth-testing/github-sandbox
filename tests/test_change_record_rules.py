@@ -223,6 +223,24 @@ class CompletionReport(unittest.TestCase):
         self.assertIsNone(cr_lib.window_from_record("nothing here"))
 
 
+class ReportTemplate(unittest.TestCase):
+    def test_template_round_trips_as_a_blank_report(self):
+        report = cr_lib.parse_report(cr_lib.report_template("2026-12-23 15:10"))
+        self.assertTrue(cr_lib.is_blank_report({k: "" for k in cr_lib.REPORT_FIELDS}))
+        self.assertEqual(report["Executed on (UTC)"], "2026-12-23 15:10")
+        self.assertFalse(cr_lib.is_blank_report(report))
+
+    def test_bare_command_is_blank(self):
+        self.assertTrue(cr_lib.is_blank_report(cr_lib.parse_report("/executed")))
+        self.assertFalse(cr_lib.is_blank_report(cr_lib.parse_report("/executed\nResult: done")))
+
+    def test_trail_shows_template_until_a_report_is_accepted(self):
+        pr = {"user": {"login": "a"}, "created_at": "2026-12-23T10:00:00Z", "number": 1}
+        body = cr_lib.build_trail(pr, None, [], [], [], {})
+        self.assertIn("<details>", body)
+        self.assertIn("/executed\nExecuted on (UTC): YYYY-MM-DD HH:MM", body)
+
+
 class Trail(unittest.TestCase):
     PR = {"created_at": "2026-12-23T10:00:00Z", "user": {"login": "alice"}, "merged_at": None}
     EVENTS = [ev("labeled", "normal", "2026-12-23T10:00:05Z", "alice"), ev("labeled", "approved", "2026-12-23T11:00:00Z", "bob"),
