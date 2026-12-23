@@ -135,7 +135,7 @@ The issue is the email. The same data appears on the dashboard.
 
 ## 8. Build order
 
-1. **Phase 1 (built):** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2), template without the approval and post-deployment sections.
-2. **Phase 2:** sticky comment (R4), completion report parser (R5, R7), Monday report (R6).
+1. **Phase 1 (built, merged):** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2), template without the approval and post-deployment sections.
+2. **Phase 2 (built):** sticky comment (R4), completion report parser (R5, R7), Monday report (R6).
 3. **Phase 3:** export bundle on merge, then the change-request dashboard with Definitions, Overdue and Audit notices.
 4. **Phase 4:** make R2 blocking, and make the gates required checks on `main`.
