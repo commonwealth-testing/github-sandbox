@@ -133,6 +133,13 @@ def main():
             r = gh("api", "-X", "POST", f"repos/{REPO}/actions/runs/{ids[0]}/rerun", check=False)
             print("Re-ran the merge gate." if r.returncode == 0 else f"Could not re-run the merge gate: {r.stderr.strip()}")
 
+    if name == "pull_request_review":  # the label run may have failed before the review existed; it would stay red next to the passing review run
+        runs = api(f"repos/{REPO}/actions/workflows/approval-gate.yml/runs?head_sha={pr['head']['sha']}&event=pull_request&per_page=20")
+        stale = [r["id"] for r in runs.get("workflow_runs", []) if r.get("conclusion") == "failure"] if isinstance(runs, dict) else []
+        for run_id in stale:
+            r = gh("api", "-X", "POST", f"repos/{REPO}/actions/runs/{run_id}/rerun", check=False)
+            print(f"Re-ran stale approval gate run {run_id}." if r.returncode == 0 else f"Could not re-run approval gate run {run_id}: {r.stderr.strip()}")
+
 
 if __name__ == "__main__":
     main()
