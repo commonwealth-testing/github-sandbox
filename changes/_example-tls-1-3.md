@@ -6,13 +6,14 @@
 - **System:** Cloudflare
 - **Type:** normal
 - **Requested by:** A. Example
-- **Requested on:** 2026-12-01
-- **Planned for:** 2026-12-03 18:00 (low traffic)
+- **Requested on (UTC):** 2026-12-01
+- **Planned start (UTC):** 2026-12-03 23:00 UTC
+- **Planned end (UTC):** 2026-12-04 01:00 UTC
 - **Related:** none
 
 ## What and why
 
-Raise the minimum TLS version for `www.example.test` from 1.2 to 1.3. Our Acceptable Use and security baseline now require modern encryption, and no supported client needs 1.2.
+Raise the minimum TLS version for `www.example.test` from 1.2 to 1.3. Our security baseline now requires modern encryption, and no supported client needs 1.2.
 
 ## Exact change
 
@@ -34,17 +35,25 @@ Very old clients (older than about 2018) would fail to connect. Support logs sho
 
 Set the minimum TLS version back to 1.2 in the dashboard. Takes about 2 minutes and is fully reversible.
 
-## Approval and execution
+## Emergency justification
 
-- **Approved by:** B. Sample, 2026-12-02
-- **Executed by:** A. Example
-- **Executed on:** 2026-12-03 18:10 (America/New_York)
-- **Result:** as planned
-- **Evidence:** link to the dashboard audit log entry
+Only for `emergency` changes. For any other type, leave this section as it is.
 
-## Post-deployment
+- **What was happening:** (the problem that required an immediate change)
+- **Why it could not wait:** (why waiting for approval was not possible)
+- **Jira issue:** (a link, or "none")
 
-- **Verification results:** checks 1 to 3 all passed as expected.
-- **Issues found:** none
-- **Follow-ups:** none
-- **Signed off by:** B. Sample, 2026-12-03
+---
+
+For reference, this is the completion report the executor would post as a comment on the pull request after making the change:
+
+```
+/executed
+Executed on (UTC): 2026-12-03 23:10
+Result: as planned
+Evidence: link to the dashboard audit log entry
+Verification results: checks 1 to 3 all passed as expected
+Issues found: none
+Deviation from plan: none
+Follow-ups: none
+```

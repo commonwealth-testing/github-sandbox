@@ -77,7 +77,7 @@ An invalid report (bad time format, missing field) gets a reply from the Action 
 |---|---|---|---|
 | R1 | Planned start and end are present, in UTC format, end after start, and no more than 72 hours apart (not for `emergency`) | `required sections` check | **Check fails** |
 | R2 | A non-emergency change is approved before it is marked `deployed` | Action on label events | **Audit notice** (phase 1). Becomes a blocking failure later (phase 3) |
-| R3 | An `emergency` change has the justification fields: what was happening, why it could not wait, Jira issue (or "none") | Approval gate | **Check fails** |
+| R3 | An `emergency` change has the justification fields: what was happening, why it could not wait, Jira issue (or "none") | `required sections` check (`.github/scripts/check_record.py`) | **Check fails** |
 | R4 | Approval and deployed stamps are written to the sticky comment by the Action | Action | n/a |
 | R5 | If Executed on is outside the planned window, Deviation from plan says why ("none" only when inside the window) | Action on the report, and merge gate | **Report rejected / check fails** until documented |
 | R7 | A valid completion report exists before merging | Merge gate | **Check fails** |
@@ -135,7 +135,7 @@ The issue is the email. The same data appears on the dashboard.
 
 ## 8. Build order
 
-1. **Phase 1:** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2), template without the approval and post-deployment sections.
+1. **Phase 1 (built):** definitions page, structured UTC fields in the template and checks (R1), emergency justification (R3), audit notice (R2), template without the approval and post-deployment sections.
 2. **Phase 2:** sticky comment (R4), completion report parser (R5, R7), Monday report (R6).
 3. **Phase 3:** export bundle on merge, then the change-request dashboard with Definitions, Overdue and Audit notices.
 4. **Phase 4:** make R2 blocking, and make the gates required checks on `main`.
