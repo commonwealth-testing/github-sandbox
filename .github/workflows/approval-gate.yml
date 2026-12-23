@@ -36,9 +36,10 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
+          # sandbox change from production: read the labels now, not from the event. The event is a snapshot, so a run started by a review would never see a label added a moment later.
+          LABELS="$(gh api "repos/$REPO/issues/$PR/labels" --jq '[.[].name] | join(",")')"
           files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
           if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
 
