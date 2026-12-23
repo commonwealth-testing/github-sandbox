@@ -230,6 +230,12 @@ class ReportTemplate(unittest.TestCase):
         self.assertEqual(report["Executed on (UTC)"], "2026-12-23 15:10")
         self.assertFalse(cr_lib.is_blank_report(report))
 
+    def test_unedited_template_is_rejected(self):
+        report = cr_lib.parse_report(cr_lib.report_template("2026-12-23 15:10"))
+        errors = cr_lib.validate_report(report, None, datetime(2026, 12, 23, 16, 0, tzinfo=timezone.utc))
+        self.assertEqual(len(errors), 6)
+        self.assertTrue(all("template text" in e for e in errors))
+
     def test_bare_command_is_blank(self):
         self.assertTrue(cr_lib.is_blank_report(cr_lib.parse_report("/executed")))
         self.assertFalse(cr_lib.is_blank_report(cr_lib.parse_report("/executed\nResult: done")))

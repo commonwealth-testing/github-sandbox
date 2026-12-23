@@ -76,17 +76,22 @@ def parse_report(body):
     return report
 
 
-def report_template(executed_on="YYYY-MM-DD HH:MM"):
+REPORT_HINTS = {
+    "Executed on (UTC)": "YYYY-MM-DD HH:MM",
+    "Result": "as planned, or what differed",
+    "Evidence": "a link to where it can be seen, never a secret",
+    "Verification results": "each check and what was seen",
+    "Issues found": "none, or what went wrong",
+    "Deviation from plan": "none, or why the time or the steps differed",
+    "Follow-ups": "none, or links",
+}
+
+
+def report_template(executed_on=None):
     """The blank completion report, as the text to post. executed_on is a suggestion for the first line."""
-    hints = {
-        "Executed on (UTC)": executed_on,
-        "Result": "as planned, or what differed",
-        "Evidence": "a link to where it can be seen, never a secret",
-        "Verification results": "each check and what was seen",
-        "Issues found": "none, or what went wrong",
-        "Deviation from plan": "none, or why the time or the steps differed",
-        "Follow-ups": "none, or links",
-    }
+    hints = dict(REPORT_HINTS)
+    if executed_on:
+        hints["Executed on (UTC)"] = executed_on
     return "/executed\n" + "\n".join(f"{name}: {hints[name]}" for name in REPORT_FIELDS)
 
 
@@ -99,8 +104,11 @@ def validate_report(report, window, now):
     """List of problems with a report (empty means accepted). window is (start, end) or None."""
     errors = []
     for name in REPORT_FIELDS:
-        if not report.get(name):
+        value = report.get(name, "")
+        if not value:
             errors.append(f'"{name}" is missing or empty')
+        elif value.strip().lower() == REPORT_HINTS[name].lower():
+            errors.append(f'"{name}" still has the template text; replace it with the real answer')
     executed = parse_executed(report.get("Executed on (UTC)", ""))
     if report.get("Executed on (UTC)") and executed is None:
         errors.append('"Executed on (UTC)" must look like 2026-12-23 15:10')
