@@ -33,7 +33,7 @@ Definitions of the types and statuses are in [docs/change-types.md](../change-ty
 3. **A:** Commit to a new branch and open a pull request using the change-record description (add `?template=change-record.md` to the "compare" URL). Add the **type label** (`standard` or `normal`) that matches the Type line in your file.
 4. **A:** Look at the checks and the comment called **Change record trail** that the bot adds to the PR. It lists who did what and when, in UTC, and shows the planned window. **required sections** should pass. If it fails, read the message: it says which rule you broke. **approval gate** and **merge gate** fail for now, on purpose.
 5. **B:** Review the file, especially **Verification** and **Rollback**. Submit **Review changes → Approve**, then add the label **`approved`**. The **approval gate** should pass.
-6. **A:** "Make" the change. Post a comment whose first line is exactly `/executed`, followed by the fields shown at the end of the template (the time in UTC). Within a minute the bot accepts it (or replies with what to fix), adds the label **`deployed`** for you, and copies the report into the trail comment.
+6. **A:** "Make" the change. Post a comment whose first line is exactly `/executed`, followed by the fields shown at the end of the template (the time in UTC). You do not have to find the template: it is in a collapsed block in the trail comment, and a comment that is only `/executed` makes the bot reply with the blank report and the current UTC time to copy. Within a minute the bot accepts it (or replies with what to fix), adds the label **`deployed`** for you, and copies the report into the trail comment.
 7. **A or B:** The **merge gate** re-runs and should now pass. **Squash and merge.**
 
 ## Variations to try

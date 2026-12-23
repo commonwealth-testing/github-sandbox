@@ -90,6 +90,12 @@ def main():
                            "See `changes/_template.md`.")
         elif c["author_association"] not in ALLOWED:
             print(f"Ignoring a report from {c['user']['login']} ({c['author_association']}).")
+        elif cr_lib.is_blank_report(report):
+            now = datetime.now(timezone.utc)
+            comment(n, "Here is the completion report to copy. Fill in each line and post it as a new comment "
+                       "(the time on the first line is the current UTC time; change it to when the change was actually made).\n\n"
+                       "```\n" + cr_lib.report_template(now.strftime("%Y-%m-%d %H:%M")) + "\n```\n\n"
+                       "Edits to a posted report are ignored, so post a new comment if something changes.")
         else:
             errors = cr_lib.validate_report(report, window, datetime.now(timezone.utc))
             if errors:
