@@ -20,6 +20,7 @@ gh label create standard             --repo "$REPO" --color C5DEF5 --description
 gh label create normal               --repo "$REPO" --color BFD4F2 --description "Change that needs review first"     --force
 gh label create emergency            --repo "$REPO" --color D93F0B --description "Made first, recorded within a day"  --force
 gh label create documentation        --repo "$REPO" --color EDEDED --description "Changes the repo's own files only"  --force
+gh label create audit-notice         --repo "$REPO" --color B60205 --description "A rule was broken; Security reviews and documents it" --force
 gh label create exercise        --repo "$REPO" --color 5319E7 --description "Training exercise"           --force
 
 # Branch protection on main: PR required, 1 approval, code-owner review, no direct pushes.

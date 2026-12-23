@@ -1,0 +1,22 @@
+name: Test change record rules
+
+# Runs the unit tests for the scripts behind the change record checks whenever they or their tests change.
+on:
+  pull_request:
+    paths:
+      - ".github/scripts/**"
+      - "tests/**"
+      - "changes/_template.md"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: rule tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 tests/test_change_record_rules.py

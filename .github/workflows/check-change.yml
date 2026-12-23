@@ -1,11 +1,12 @@
 name: Check change record
 
-# A change record is a Markdown file under changes/<year>/. This fails a pull request that adds or edits one without the sections the process needs,
-# so a record cannot be merged half-filled. It checks that the headings exist, not that the content is right: that is the reviewer's job.
+# A change record is a Markdown file under changes/<year>/. This fails a pull request that adds or edits one that breaks the rules in
+# docs/change-record-rules.md: missing sections, planned times that are not UTC or longer than 72 hours, an emergency without its justification,
+# or a Type line that does not match the label. It checks the form, not whether the content is right: that is the reviewer's job.
+# It has no path filter, so it can be a required check: a pull request with no record passes.
 on:
   pull_request:
-    paths:
-      - "changes/**"
+    types: [opened, reopened, synchronize, labeled, unlabeled, ready_for_review]
 
 permissions:
   contents: read
@@ -20,18 +21,13 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Every changed record has the required sections
+      - name: Every changed record follows the rules
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: |
           set -euo pipefail
-          required=("## What and why" "## Exact change" "## Risk and impact" "## Verification" "## Rollback" "## Approval and execution")
-          fail=0
           files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
           if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
-          while IFS= read -r f; do
-            for h in "${required[@]}"; do
-              if ! grep -qxF "$h" "$f"; then echo "::error file=$f::missing the section \"$h\""; fail=1; fi
-            done
-          done <<< "$files"
-          exit "$fail"
+          # shellcheck disable=SC2086
+          python3 .github/scripts/check_record.py "$LABELS" $files

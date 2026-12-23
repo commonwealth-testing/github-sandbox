@@ -1,0 +1,49 @@
+name: Audit notice
+
+# Rule R2 (docs/change-record-rules.md): a change that is not an emergency is approved before it is marked deployed.
+# When the labels show otherwise, this adds the label "audit-notice" and comments, mentioning the security team, who review and document it.
+# It does not block the merge. Labels added by this workflow do not start it again.
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  notice:
+    name: audit notice
+    if: contains(fromJSON('["approved","deployed","deployed-with-issues"]'), github.event.label.name)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compare when the change was approved and when it was deployed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          files="$(git diff --name-only --diff-filter=AM "$BASE_SHA" HEAD -- 'changes/*/*.md')"
+          if [ -z "$files" ]; then echo "No change record in this pull request."; exit 0; fi
+          gh api --paginate "repos/$REPO/issues/$PR/events" > "$RUNNER_TEMP/events.json"
+          # --paginate can print several JSON arrays; merge them into one
+          jq -s 'add' "$RUNNER_TEMP/events.json" > "$RUNNER_TEMP/events-merged.json"
+          if reason="$(python3 .github/scripts/audit_notice.py "$RUNNER_TEMP/events-merged.json" "$LABELS")"; then
+            echo "Audit notice: $reason"
+            gh label create audit-notice --repo "$REPO" --color B60205 --description "A rule was broken; Security reviews and documents it" 2>/dev/null || true
+            gh pr edit "$PR" --repo "$REPO" --add-label audit-notice
+            gh pr comment "$PR" --repo "$REPO" --body "**Audit notice.** This change was $reason. Non-emergency changes are approved before they are made (rule R2 in \`docs/change-record-rules.md\`).
+
+          @commonwealth-testing/security: please review and document the outcome in a comment that starts with \`Audit review:\`."
+          else
+            echo "No audit notice needed."
+          fi
